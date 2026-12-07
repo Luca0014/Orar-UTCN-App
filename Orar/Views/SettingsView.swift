@@ -1,11 +1,17 @@
 import SwiftUI
 import UserNotifications
+import AVFoundation
 
 struct SettingsView: View {
     @EnvironmentObject private var store: Store
     @State private var changingGroup = false
     @State private var notificationsAllowed = true
     @AppStorage("appearance") private var appearance = Appearance.system
+    @State private var eggTaps = 0
+    @State private var eggLastTap = Date.distantPast
+    @State private var eggSpin = 0.0
+    @State private var eggPlayed = 0
+    @State private var eggToast = false
 
     var body: some View {
         NavigationStack {
@@ -153,6 +159,23 @@ struct SettingsView: View {
             }
             .task { await checkPermission() }
         }
+        .overlay(alignment: .bottom) {
+            if eggToast {
+                EasterEggToast(second: eggPlayed % 2 == 0)
+                    .padding(.bottom, 12)
+                    .id(eggPlayed)
+                    .transition(.asymmetric(
+                        insertion: .offset(y: 40).combined(with: .opacity).combined(with: .scale(scale: 0.92, anchor: .bottom)),
+                        removal: .offset(y: 30).combined(with: .opacity)))
+            }
+        }
+        .task(id: eggPlayed) {
+            guard eggPlayed > 0 else { return }
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth(duration: 0.5)) { eggToast = false }
+        }
+        .task { EasterEgg.prepare() }
     }
 
     private var groupCard: some View {
@@ -163,6 +186,10 @@ struct SettingsView: View {
                 .padding(.horizontal, 10)
                 .frame(minWidth: 60, minHeight: 60)
                 .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .rotationEffect(.degrees(eggSpin))
+                .contentShape(Rectangle())
+                .onTapGesture(perform: eggTap)
+                .sensoryFeedback(.success, trigger: eggPlayed)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Grupa \(store.groupTitle)").font(.title3.weight(.semibold))
                 if let prog = store.programName, let year = store.group?.year {
@@ -174,6 +201,22 @@ struct SettingsView: View {
             }
         }
         .padding(.vertical, 6)
+    }
+
+    /// Easter egg: 5 atingeri rapide pe iconita grupei pornesc un sunet.
+    private func eggTap() {
+        let now = Date()
+        eggTaps = now.timeIntervalSince(eggLastTap) < 0.8 ? eggTaps + 1 : 1
+        eggLastTap = now
+        guard eggTaps >= 5 else { return }
+        eggTaps = 0
+        // sunetul, rotirea si mesajul pornesc in acelasi cadru
+        EasterEgg.play()
+        eggPlayed += 1
+        withAnimation(.smooth(duration: 0.7)) {
+            eggSpin += 360
+            eggToast = true
+        }
     }
 
     private var facultyName: String? {
@@ -343,5 +386,50 @@ private struct MiniScreen: View {
         .padding(.top, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(bg)
+    }
+}
+
+/// Mesajele alterneaza: prima data alerta, a doua oara trimiterea la curs.
+private struct EasterEggToast: View {
+    var second = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(second ? "🕵️" : "🚨").font(.system(size: 30))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(second ? "Ce cauți aici?" : "Alertă!").font(.headline)
+                Text(second ? "Du-te la curs!" : "Ai descoperit funcția secretă a UTCN-ului.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
+        .shadow(color: .black.opacity(0.15), radius: 20, y: 8)
+        .padding(.horizontal, 20)
+    }
+}
+
+private enum EasterEgg {
+    private static var player: AVAudioPlayer?
+
+    /// Incarca sunetul din timp, ca sa porneasca fara intarziere.
+    static func prepare() {
+        guard player == nil,
+              let url = Bundle.main.url(forResource: "orar_misto", withExtension: "mp3") else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
+        player = try? AVAudioPlayer(contentsOf: url)
+        player?.prepareToPlay()
+    }
+
+    static func play() {
+        prepare()
+        try? AVAudioSession.sharedInstance().setActive(true)
+        player?.currentTime = 0
+        player?.play()
     }
 }
