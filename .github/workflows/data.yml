@@ -1,0 +1,108 @@
+name: Actualizeaza orarele
+
+# Descarca orarele oficiale ale tuturor facultatilor UTCN, le transforma in JSON
+# si le publica pe GitHub Pages: https://luca0014.github.io/Orar-UTCN-App/data/
+# Aplicatia citeste de aici. Codul din server/ vine din Fane-dinte/Orar-UTCN (MIT).
+#
+# Variabile optionale (Settings > Secrets and variables > Actions > Variables):
+#   ORAR_URL       linkul SharePoint al orarului de la Automatica (altfel se foloseste cel din cod)
+#   EDUPAGE_RELAY  un relay pentru EduPage (Constructii), daca GitHub e refuzat
+
+on:
+  schedule:
+    # din ora in ora intre ~7 si ~22 ora Romaniei in zilele lucratoare, de doua ori pe zi in weekend
+    - cron: "23 4-19 * * 1-5"
+    - cron: "23 6,16 * * 0,6"
+  push:
+    branches: [main]
+    paths:
+      - "server/lib/**"
+      - "server/scripts/**"
+      - "server/pdf/**"
+      - ".github/workflows/data.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: orar-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instaleaza dependintele
+        run: |
+          npm ci
+          pip install -r pdf/requirements.txt
+
+      - name: Descarca orarele oficiale si reconstruieste datele
+        env:
+          ORAR_URL: ${{ vars.ORAR_URL }}
+          EDUPAGE_RELAY: ${{ vars.EDUPAGE_RELAY }}
+        # o facultate al carei site pica azi isi pastreaza ultimul orar bun
+        run: node scripts/build.mjs --fetch
+
+      - name: S-a schimbat ceva?
+        id: changed
+        run: |
+          git add public/data
+          if git diff --cached --quiet && [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+            echo "Niciun orar nu s-a schimbat. Nu public nimic."
+          else
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Salveaza datele in repo
+        if: steps.changed.outputs.yes == 'true'
+        run: |
+          git config user.name "orar-bot"
+          git config user.email "orar-bot@users.noreply.github.com"
+          git diff --cached --quiet || git commit -m "Orar actualizat $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase -q && git push
+
+      - name: Pregateste site-ul (doar datele)
+        if: steps.changed.outputs.yes == 'true'
+        run: |
+          mkdir -p _site
+          cp -R public/data _site/data
+          touch _site/.nojekyll
+          cat > _site/index.html <<'EOF'
+          <!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=https://github.com/Luca0014/Orar-UTCN-App">
+          <title>Orar UTCN</title>
+          <p>Datele orarului pentru aplicatia <a href="https://github.com/Luca0014/Orar-UTCN-App">Orar UTCN</a>: <a href="data/index.json">data/index.json</a>.</p>
+          EOF
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.changed.outputs.yes == 'true'
+        with:
+          path: server/_site
+
+      - name: Publica pe GitHub Pages
+        id: deploy
+        if: steps.changed.outputs.yes == 'true'
+        uses: actions/deploy-pages@v4

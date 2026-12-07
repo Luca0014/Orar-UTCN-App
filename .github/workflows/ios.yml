@@ -1,8 +1,20 @@
-name: Build iOS app
+name: Construieste aplicatia iOS
+
+# Construieste un IPA nesemnat si il publica la Releases,
+# ca oricine sa-l poata instala prin sideload (AltStore, SideStore, Sideloadly).
+# Ultimul IPA: https://github.com/Luca0014/Orar-UTCN-App/releases/latest/download/Orar.ipa
 
 on:
   push:
+    branches: [main]
+    paths-ignore:
+      - "server/**"
+      - ".github/workflows/data.yml"
+      - "README.md"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -22,3 +34,14 @@ jobs:
           name: Orar-ipa
           path: build/Orar.ipa
           if-no-files-found: error
+
+      - name: Publica la Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Orar UTCN (build ${{ github.run_number }})
+          make_latest: true
+          files: build/Orar.ipa
+          body: |
+            Descarcă **Orar.ipa** de mai jos și instalează-l cu AltStore, SideStore sau Sideloadly.
+            Modificări: ${{ github.event.head_commit.message || 'build manual' }}

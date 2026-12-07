@@ -117,7 +117,7 @@ struct SettingsView: View {
                             .frame(width: 56, height: 56)
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                         Text("Orar \(appVersion)").font(.footnote.weight(.semibold))
-                        Text("Datele sunt extrase automat din orarele oficiale de proiectul Orar-UTCN. Nu este o aplicație oficială UTCN; în caz de diferențe, orarul oficial are prioritate.")
+                        Text("Datele sunt extrase automat din orarele oficiale ale facultăților, cu parserul open source Orar-UTCN. Nu este o aplicație oficială UTCN; în caz de diferențe, orarul oficial are prioritate.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -203,10 +203,11 @@ private struct AdvancedView: View {
             } header: {
                 Text("Serverul cu date")
             } footer: {
-                Text("Aplicația citește orarele parsate de proiectul Orar-UTCN.")
+                Text("Implicit, datele vin de pe serverul aplicației (GitHub Pages), actualizat din oră în oră. Dacă nu răspunde, aplicația folosește automat utcna.pages.dev.")
             }
             Section {
-                Link("Orar-UTCN pe GitHub", destination: URL(string: "https://github.com/Fane-dinte/Orar-UTCN")!)
+                Link("Aplicația pe GitHub", destination: URL(string: "https://github.com/Luca0014/Orar-UTCN-App")!)
+                Link("Parserul Orar-UTCN (Fane-dinte, MIT)", destination: URL(string: "https://github.com/Fane-dinte/Orar-UTCN")!)
             }
         }
         .navigationTitle("Avansat")

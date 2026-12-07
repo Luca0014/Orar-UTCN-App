@@ -6,7 +6,9 @@ import SwiftUI
 final class Store: ObservableObject {
     static let shared = Store()
 
-    static let defaultBaseURL = "https://utcna.pages.dev"
+    static let defaultBaseURL = "https://luca0014.github.io/Orar-UTCN-App"
+    /// Folosit doar daca serverul implicit nu raspunde.
+    static let fallbackBaseURL = "https://utcna.pages.dev"
 
     @Published private(set) var index: ScheduleIndex?
     @Published private(set) var dept: DeptData?
@@ -148,14 +150,28 @@ final class Store: ObservableObject {
 
     // MARK: - Network
 
-    private func url(_ path: String) -> URL {
+    private var root: String {
         let base = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        let root = base.isEmpty ? Store.defaultBaseURL : base
-        return URL(string: root.hasSuffix("/") ? root + path : root + "/" + path)!
+        return base.isEmpty ? Store.defaultBaseURL : base
+    }
+
+    private func url(_ path: String, root: String) -> URL {
+        URL(string: root.hasSuffix("/") ? root + path : root + "/" + path)!
     }
 
     private func fetch<T: Decodable>(_ type: T.Type, _ path: String) async throws -> (T, Data) {
-        var req = URLRequest(url: url(path), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        do {
+            return try await fetch(type, path, root: root)
+        } catch {
+            // serverul implicit nu merge: incercam rezerva (doar daca nu ai pus tu alt server)
+            guard root == Store.defaultBaseURL,
+                  (error as? URLError)?.code != .notConnectedToInternet else { throw error }
+            return try await fetch(type, path, root: Store.fallbackBaseURL)
+        }
+    }
+
+    private func fetch<T: Decodable>(_ type: T.Type, _ path: String, root: String) async throws -> (T, Data) {
+        var req = URLRequest(url: url(path, root: root), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         req.setValue("Orar-iOS", forHTTPHeaderField: "User-Agent")
         let (data, resp) = try await URLSession.shared.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {

@@ -1,6 +1,6 @@
 import Foundation
 
-// Datele vin de la https://utcna.pages.dev (proiectul Orar-UTCN), care parseaza orarele
+// Datele vin din server/ (publicat pe luca0014.github.io/Orar-UTCN-App), care parseaza orarele
 // oficiale ale facultatilor si le publica in JSON. Structura e descrisa aici.
 
 struct ScheduleIndex: Codable {
