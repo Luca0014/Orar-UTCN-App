@@ -76,7 +76,6 @@ struct WeekView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .refreshable { await store.refresh() }
             .sheet(item: $detail) { EntryDetailView(entry: $0.entry, day: $0.day) }
             .sensoryFeedback(.selection, trigger: mode)
         }

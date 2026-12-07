@@ -35,7 +35,6 @@ struct ChangesView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Modificări")
-            .refreshable { await store.refresh() }
             .onAppear { store.markChangesSeen() }
             .onChange(of: store.groupChanges.first?.record.id) { store.markChangesSeen() }
         }

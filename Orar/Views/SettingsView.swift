@@ -95,7 +95,7 @@ struct SettingsView: View {
                         HStack {
                             SettingLabel("Actualizează acum", symbol: "arrow.clockwise", color: .green)
                             Spacer()
-                            if store.isLoading { ProgressView() }
+                            if store.isLoading { Spinner(size: 18, lineWidth: 2.2) }
                         }
                     }
                     .tint(.primary)

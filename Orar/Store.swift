@@ -164,7 +164,7 @@ final class Store: ObservableObject {
             return try await fetch(type, path, root: root)
         } catch {
             // serverul implicit nu merge: incercam rezerva (doar daca nu ai pus tu alt server)
-            guard root == Store.defaultBaseURL,
+            guard root == Store.defaultBaseURL, !Store.isCancellation(error),
                   (error as? URLError)?.code != .notConnectedToInternet else { throw error }
             return try await fetch(type, path, root: Store.fallbackBaseURL)
         }
@@ -183,7 +183,22 @@ final class Store: ObservableObject {
     /// Descarca datele noi. Intoarce true daca orarul grupei s-a schimbat.
     @discardableResult
     func refresh() async -> Bool {
-        if isLoading { return false }
+        // Ruleaza intr-un Task separat: daca ecranul care a cerut actualizarea se redeseneaza
+        // (de ex. la tragerea in jos), descarcarea nu se anuleaza odata cu el.
+        if let running = refreshTask { return await running.value }
+        let task = Task { await performRefresh() }
+        refreshTask = task
+        defer { refreshTask = nil }
+        return await task.value
+    }
+
+    private var refreshTask: Task<Bool, Never>?
+
+    static func isCancellation(_ error: Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
+    private func performRefresh() async -> Bool {
         isLoading = true
         defer { isLoading = false }
         do {
@@ -211,6 +226,7 @@ final class Store: ObservableObject {
             await Notifications.scheduleReminders(store: self)
             return changed
         } catch {
+            if Store.isCancellation(error) { return false }   // nu e o eroare reala
             errorMessage = (error as? URLError)?.code == .notConnectedToInternet
                 ? "Nu ești conectat la internet. Se afișează ultima versiune salvată."
                 : "Nu am putut actualiza orarul: \(error.localizedDescription)"

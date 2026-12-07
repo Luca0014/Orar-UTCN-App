@@ -77,9 +77,6 @@ private struct DayHeader: View {
                         .contentTransition(.opacity)
                 }
                 Spacer()
-                if store.isLoading {
-                    ProgressView().padding(.bottom, 8)
-                }
                 if Cal.startOfDay(selectedDay) != today {
                     Button {
                         withAnimation(.snappy) { selectedDay = today }
@@ -266,7 +263,6 @@ struct DayPage: View {
             .padding(.bottom, 32)
         }
         .scrollIndicators(.hidden)
-        .refreshable { await store.refresh() }
     }
 
     private func timeline(_ entries: [Entry]) -> [TimelineItem] {
@@ -282,7 +278,7 @@ struct DayPage: View {
 
     @ViewBuilder private var placeholder: some View {
         if store.isLoading {
-            ProgressView("Se încarcă orarul…")
+            LoadingView(title: "Se încarcă orarul…")
                 .containerRelativeFrame(.vertical) { h, _ in h * 0.75 }
         } else {
             ContentUnavailableView {

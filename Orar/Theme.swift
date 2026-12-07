@@ -122,3 +122,38 @@ enum Appearance: String, CaseIterable, Identifiable {
         }
     }
 }
+
+// MARK: - Rotita de incarcare (semicerc)
+
+/// Un semicerc care se roteste, in locul rotitei cu bare din iOS.
+struct Spinner: View {
+    var size: CGFloat = 22
+    var lineWidth: CGFloat = 2.6
+    var color: Color = .accentColor
+
+    var body: some View {
+        TimelineView(.animation) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            Circle()
+                .trim(from: 0, to: 0.5)
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .frame(width: size, height: size)
+                .rotationEffect(.degrees((t * 420).truncatingRemainder(dividingBy: 360)))
+        }
+        .accessibilityLabel("Se încarcă")
+    }
+}
+
+/// Rotita cu un text dedesubt, pentru ecranele care se incarca.
+struct LoadingView: View {
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Spinner(size: 30, lineWidth: 3)
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
