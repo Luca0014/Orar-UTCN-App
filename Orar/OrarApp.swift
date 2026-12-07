@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 struct RootView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var phase
+    @AppStorage("appearance") private var appearance = Appearance.system
 
     var body: some View {
         Group {
@@ -58,6 +59,7 @@ struct RootView: View {
                 MainTabs()
             }
         }
+        .onChange(of: appearance, initial: true) { _, a in a.apply() }
         .onChange(of: phase, initial: true) { _, phase in
             switch phase {
             case .active: Task { await store.refresh() }

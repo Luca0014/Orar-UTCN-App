@@ -87,3 +87,38 @@ func relativeDayName(_ day: Date, now: Date = Date()) -> String {
     if d == Cal.add(days: -1, to: today) { return "Ieri" }
     return dayNames[Cal.weekdayIndex(d)]
 }
+
+// MARK: - Aspect (luminos / intunecat)
+
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: "Automat"
+        case .light: "Luminos"
+        case .dark: "Întunecat"
+        }
+    }
+
+    var style: UIUserInterfaceStyle {
+        switch self {
+        case .system: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
+    /// Aplica aspectul pe toate ferestrele (inclusiv foile deschise peste ele).
+    @MainActor func apply() {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let ws = scene as? UIWindowScene else { continue }
+            for window in ws.windows {
+                UIView.transition(with: window, duration: 0.25, options: .transitionCrossDissolve) {
+                    window.overrideUserInterfaceStyle = style
+                }
+            }
+        }
+    }
+}

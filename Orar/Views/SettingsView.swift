@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject private var store: Store
     @State private var changingGroup = false
     @State private var notificationsAllowed = true
+    @AppStorage("appearance") private var appearance = Appearance.system
 
     var body: some View {
         NavigationStack {
@@ -26,6 +27,13 @@ struct SettingsView: View {
                         SettingLabel("Schimbă grupa", symbol: "arrow.left.arrow.right", color: .blue)
                     }
                     .tint(.primary)
+                }
+
+                Section {
+                    AppearancePicker(selection: $appearance)
+                        .listRowInsets(EdgeInsets(top: 16, leading: 12, bottom: 14, trailing: 12))
+                } header: {
+                    Text("Aspect")
                 }
 
                 Section {
@@ -238,4 +246,102 @@ struct SettingLabel: View {
 
 prefix func ! (value: Binding<Bool>) -> Binding<Bool> {
     Binding(get: { !value.wrappedValue }, set: { value.wrappedValue = !$0 })
+}
+
+// MARK: - Aspect
+
+/// Trei miniaturi ca in Setari > Afisaj si luminozitate.
+struct AppearancePicker: View {
+    @Binding var selection: Appearance
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Appearance.allCases) { option in
+                Button {
+                    selection = option
+                } label: {
+                    VStack(spacing: 10) {
+                        AppearanceThumbnail(option: option)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(selection == option ? Color.accentColor : Color.primary.opacity(0.12),
+                                                  lineWidth: selection == option ? 2.5 : 1)
+                            }
+                        Text(option.title)
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
+                        Image(systemName: selection == option ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(selection == option ? Color.accentColor : Color.secondary.opacity(0.5))
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.title)
+                .accessibilityAddTraits(selection == option ? .isSelected : [])
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+        .animation(.snappy, value: selection)
+    }
+}
+
+/// Un mini-ecran desenat cu culorile aspectului (sau jumatate-jumatate pentru Automat).
+private struct AppearanceThumbnail: View {
+    let option: Appearance
+
+    var body: some View {
+        ZStack {
+            switch option {
+            case .light: MiniScreen(dark: false)
+            case .dark: MiniScreen(dark: true)
+            case .system:
+                MiniScreen(dark: false)
+                MiniScreen(dark: true)
+                    .mask(alignment: .trailing) {
+                        GeometryReader { g in
+                            Rectangle().frame(width: g.size.width / 2).offset(x: g.size.width / 2)
+                        }
+                    }
+            }
+        }
+        .frame(width: 64, height: 104)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+private struct MiniScreen: View {
+    let dark: Bool
+
+    var body: some View {
+        let bg = dark ? Color(white: 0.08) : Color(white: 0.95)
+        let card = dark ? Color(white: 0.18) : .white
+        VStack(alignment: .leading, spacing: 5) {
+            Capsule().fill(dark ? Color.white.opacity(0.85) : Color.black.opacity(0.8))
+                .frame(width: 26, height: 5)
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(LinearGradient(colors: [.indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(height: 22)
+            ForEach([Color.indigo, .teal, .orange], id: \.self) { c in
+                HStack(spacing: 3) {
+                    RoundedRectangle(cornerRadius: 1).fill(c).frame(width: 2.5)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Capsule().fill(c.opacity(0.8)).frame(width: 14, height: 2.5)
+                        Capsule().fill(dark ? Color.white.opacity(0.6) : Color.black.opacity(0.5)).frame(width: 30, height: 3)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(3)
+                .frame(height: 15)
+                .background(card, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(7)
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(bg)
+    }
 }
