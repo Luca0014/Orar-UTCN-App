@@ -106,6 +106,21 @@ enum Cal {
         return f
     }()
 
+    static let dayMonth: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ro_RO")
+        f.timeZone = tz
+        f.dateFormat = "d MMMM"
+        return f
+    }()
+
+    static let relative: RelativeDateTimeFormatter = {
+        let f = RelativeDateTimeFormatter()
+        f.locale = Locale(identifier: "ro_RO")
+        f.unitsStyle = .full
+        return f
+    }()
+
     static let shortDate: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "ro_RO")

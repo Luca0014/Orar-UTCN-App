@@ -83,7 +83,7 @@ struct Entry: Codable, Hashable, Identifiable {
     var raw: String?
     var src: String?
 
-    var id: String { "\(d)-\(s)-\(e)-\(p)-\(k)-\(src ?? "")-\(t ?? a ?? "")-\(r ?? "")-\(lang ?? "")" }
+    var id: String { "\(d)-\(s)-\(e)-\(p)-\(k)-\(src ?? "")-\(t ?? a ?? "")-\(r ?? "")-\(lang ?? "")-\(sg ?? [])" }
 
     var title: String { t ?? a ?? raw ?? "?" }
 }
